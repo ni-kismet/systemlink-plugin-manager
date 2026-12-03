@@ -1,8 +1,8 @@
 {
-  "nipkgFile": "ni-labs-work-item-kanban-board_0.3.0_all.nipkg",
-  "releaseTag": "ni-labs-work-item-kanban-board-v0.3.0",
+  "nipkgFile": "ni-labs-work-item-kanban-board_0.4.0_all.nipkg",
+  "releaseTag": "ni-labs-work-item-kanban-board-v0.4.0",
   "schemaVersion": 2,
-  "sha256": "8bba905ffb2ae83a144e1314995ca2dcd2e11ce08f0adfed5e00c79568bd078c",
-  "sourceCommit": "b6c007f205c1359e46c4449c2fb62a7800a530d9",
+  "sha256": "a086f52beb24d777b709a7b33de45aff7e7fc1703f7839d72615d824f0ccb07d",
+  "sourceCommit": "8cb34613db7ed8b9e2d6d116e8542446fd0aab4e",
   "sourceRepo": "ni-kismet/systemlink-plugins-ni-labs"
 }
