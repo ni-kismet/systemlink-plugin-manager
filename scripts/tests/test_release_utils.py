@@ -495,12 +495,47 @@ class ReleaseTests(unittest.TestCase):
 
     def test_submit_rejects_conflict_before_writing_or_git_changes(self):
         self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
+        self.github.list_pages = [[]]
         destination = self.root / "submissions"
         with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
             with self.assertRaisesRegex(ValueError, "new package version"):
                 submit_package.create_submission_branch(self.manifest, self.artifact, None, False)
         self.assertFalse(destination.exists())
         self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+    def test_submit_requires_newer_published_version_before_writing(self):
+        destination = self.root / "submissions"
+        for published in ("1.0.0", "1.0.1"):
+            with self.subTest(published=published):
+                self.github.list_pages = [[{
+                    "tag_name": f"test-app-v{published}", "draft": False,
+                }]]
+                with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
+                    with self.assertRaisesRegex(ValueError, f"published version {published}"):
+                        submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+                self.assertFalse(destination.exists())
+                self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+    def test_submit_accepts_newer_version_and_lookup_failures_do_not_write(self):
+        destination = self.root / "submissions"
+        self.github.release = None
+        self.github.list_error = True
+        with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
+            with self.assertRaisesRegex(RuntimeError, "403"):
+                submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+        self.assertFalse(destination.exists())
+        self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+        self.github.list_error = False
+        self.github.list_pages = [[{"tag_name": "test-app-v0.9.0", "draft": False}]]
+        with (
+            patch.object(submit_package, "SUBMISSIONS_DIR", destination),
+            patch.object(submit_package, "REPO_ROOT", self.root),
+            patch.object(submit_package, "git", return_value=subprocess.CompletedProcess([], 0)) as git,
+        ):
+            submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+        self.assertTrue((destination / "test-app" / "manifest.json").is_file())
+        self.assertTrue(git.called)
 
     def run_index(self, validate_only=False):
         submissions = self.root / "submissions"

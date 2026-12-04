@@ -12,7 +12,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-from release_utils import check_submission, destination_repository, validate_artifact_metadata
+from release_utils import (
+    check_newer_version,
+    check_submission,
+    destination_repository,
+    list_releases,
+    validate_artifact_metadata,
+)
 from submission_utils import (
     build_github_release_asset_url,
     download_file,
@@ -127,9 +133,9 @@ def create_submission_branch(
     display_name = metadata["displayName"]
     nipkg_filename = manifest["nipkgFile"]
 
-    check_submission(
-        destination_repository(), f"{package}-v{version}", nipkg_filename, actual_sha256
-    )
+    repository = destination_repository()
+    check_newer_version(package, version, list_releases(repository))
+    check_submission(repository, f"{package}-v{version}", nipkg_filename, actual_sha256)
 
     submission_dir = SUBMISSIONS_DIR / package
     submission_dir.mkdir(parents=True, exist_ok=True)
