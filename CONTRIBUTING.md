@@ -63,6 +63,7 @@ The CI pipeline will automatically:
 - Check for duplicate package names
 - Verify `.nipkg` file size is ≤ 100 MB
 - Validate that the package contains the required Plugin Manager metadata
+- Require the submitted version to be later than every published version of that package
 - Reject changed bytes or a missing asset for an already-published package/version
 
 ### 5. Maintainer review
@@ -86,8 +87,9 @@ After merge, CI will:
 Your plugin will be available in the Plugin Manager the next time users refresh their feed.
 
 Published package versions are **write-once**, even in repositories where release
-immutability is not enabled. Retrying an identical submission verifies and reuses
-the published asset without modifying it. Different bytes under the same version,
+immutability is not enabled. Retrying publication of an identical package verifies
+and reuses the published asset without modifying it; a new submission PR must use a
+later version. Different bytes under the same version,
 or a missing asset in a published release, require a new package version. An
 interrupted draft can be resumed before publication. Authentication, rate-limit,
 and network errors fail the workflow rather than being treated as a missing release.
@@ -117,7 +119,7 @@ publish it before rebuilding the index; do not bypass the checksum check.
 | Description      | ≥ 20 characters                                                                                                                                |
 | License          | Must be embedded in the package metadata (SPDX identifier or "Proprietary")                                                                    |
 | Checksums        | SHA256 must match `.nipkg` contents                                                                                                            |
-| Version          | Valid semver (`MAJOR.MINOR.PATCH`)                                                                                                             |
+| Version          | Valid semver (`MAJOR.MINOR.PATCH`), later than the package's published versions                                                               |
 | Size             | ≤ 100 MB                                                                                                                                       |
 | Naming           | Package name is first-come-first-served — CI rejects duplicates from different authors                                                         |
 

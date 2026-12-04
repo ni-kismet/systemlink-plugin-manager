@@ -89,7 +89,13 @@ jobs:
           from pathlib import Path
 
           sys.path.insert(0, str(Path('scripts').resolve()))
-          from release_utils import check_submission, destination_repository, validate_artifact_metadata
+          from release_utils import (
+              check_newer_version,
+              check_submission,
+              destination_repository,
+              list_releases,
+              validate_artifact_metadata,
+          )
           from submission_utils import (
               MAX_NIPKG_SIZE_BYTES,
               extract_control_fields,
@@ -102,6 +108,8 @@ jobs:
 
           dirs = os.environ.get('CHANGED_DIRS', '').strip().splitlines()
           errors = []
+          repository = destination_repository()
+          releases = list_releases(repository) if dirs else []
 
           for dir_name in dirs:
               dir_name = dir_name.strip()
@@ -160,8 +168,9 @@ jobs:
                   continue
 
               try:
+                  check_newer_version(metadata['package'], metadata['version'], releases)
                   check_submission(
-                      destination_repository(),
+                      repository,
                       f"{metadata['package']}-v{metadata['version']}",
                       manifest["nipkgFile"],
                       actual_sha,

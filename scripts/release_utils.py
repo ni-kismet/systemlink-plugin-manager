@@ -16,6 +16,7 @@ from submission_utils import (
     GITHUB_REPO_PATTERN,
     NIPKG_FILENAME_RE,
     SAFE_COMPONENT_RE,
+    SEMVER_RE,
     extract_control_fields,
     metadata_from_control_fields,
     sha256_file,
@@ -38,6 +39,38 @@ def run(*args: str) -> str:
     return result.stdout
 
 
+def list_releases(repository: str) -> list[dict]:
+    if not GITHUB_REPO_PATTERN.fullmatch(repository):
+        raise ValueError(f"Invalid destination repository: {repository!r}")
+    pages = json.loads(run(
+        "gh", "api", "--paginate", "--slurp",
+        f"repos/{repository}/releases?per_page=100",
+    ))
+    return [release for page in pages for release in page]
+
+
+def check_newer_version(package: str, version: str, releases: list[dict]) -> None:
+    if not SEMVER_RE.fullmatch(version):
+        raise ValueError(f"Invalid package version: {version!r}")
+    published = []
+    for release in releases:
+        release_package, separator, release_version = release["tag_name"].rpartition("-v")
+        if (
+            not release["draft"]
+            and separator
+            and release_package == package
+            and SEMVER_RE.fullmatch(release_version)
+        ):
+            published.append(tuple(map(int, release_version.split("."))))
+    if published:
+        latest = max(published)
+        if tuple(map(int, version.split("."))) <= latest:
+            raise ValueError(
+                f"{package} version {version} must be later than published version "
+                f"{'.'.join(map(str, latest))}."
+            )
+
+
 def get_release(repository: str, tag: str) -> dict | None:
     if not GITHUB_REPO_PATTERN.fullmatch(repository):
         raise ValueError(f"Invalid destination repository: {repository!r}")
@@ -55,12 +88,8 @@ def get_release(repository: str, tag: str) -> dict | None:
     status = re.match(r"HTTP/\S+ (\d{3})", headers)
     if status and status.group(1) == "404":
         # GitHub's tag endpoint excludes drafts, even for authenticated writers.
-        pages = json.loads(run(
-            "gh", "api", "--paginate", "--slurp",
-            f"repos/{repository}/releases?per_page=100",
-        ))
         matches = [
-            release for page in pages for release in page if release["tag_name"] == tag
+            release for release in list_releases(repository) if release["tag_name"] == tag
         ]
         if len(matches) > 1:
             raise ValueError(f"Multiple releases found for {repository}/{tag}")
