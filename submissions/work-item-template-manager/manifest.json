@@ -3,6 +3,5 @@
   "releaseTag": "work-item-template-manager-v0.1.3",
   "schemaVersion": 2,
   "sha256": "3a21c8268b81d2c403c82da7c709be6bf28dd1171cbefcf574413ac7d8554b1e",
-  "sourceCommit": "30e1acaca3865d22d7e451cbe3dc15a6983e6afa",
   "sourceRepo": "ni-kismet/systemlink-plugins-ni-labs"
 }
