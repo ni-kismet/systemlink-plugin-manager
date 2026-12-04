@@ -1,7 +1,8 @@
 {
-  "nipkgFile": "work-item-template-manager_0.1.3_all.nipkg",
-  "releaseTag": "work-item-template-manager-v0.1.3",
+  "nipkgFile": "work-item-template-manager_0.1.4_all.nipkg",
+  "releaseTag": "work-item-template-manager-v0.1.4",
   "schemaVersion": 2,
-  "sha256": "3a21c8268b81d2c403c82da7c709be6bf28dd1171cbefcf574413ac7d8554b1e",
+  "sha256": "b3e12be62a6a88f6a5605780af556d182acf7747ee0bd06504662c2728e68ab3",
+  "sourceCommit": "aaad1bd24efc5ecf1916b1b99fe04f5c59c2229b",
   "sourceRepo": "ni-kismet/systemlink-plugins-ni-labs"
 }
