@@ -365,6 +365,61 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "new package version"):
             release_utils.check_submission(REPOSITORY, TAG, NAME, "0" * 64)
 
+    def test_new_submission_version_uses_highest_published_semver(self):
+        self.github.list_pages = [
+            [
+                {"tag_name": "test-app-v1.9.9", "draft": False},
+                {"tag_name": "test-app-v99.0.0", "draft": True},
+                {"tag_name": "test-app-extra-v99.0.0", "draft": False},
+            ],
+            [
+                {"tag_name": "test-app-v1.10.0", "draft": False},
+                {"tag_name": "test-app-v2.0.0-rc.1", "draft": False},
+            ],
+        ]
+        releases = release_utils.list_releases(REPOSITORY)
+        for version in ("1.9.9", "1.10.0"):
+            with self.subTest(version=version):
+                with self.assertRaisesRegex(ValueError, "published version 1.10.0"):
+                    release_utils.check_newer_version("test-app", version, releases)
+        release_utils.check_newer_version("test-app", "1.10.1", releases)
+        release_utils.check_newer_version("new-app", "0.1.0", releases)
+        self.assertTrue(any("--paginate" in call for call in self.github.calls))
+
+    def test_validation_workflow_rejects_equal_and_older_versions(self):
+        (self.root / "manifest.json").write_text(json.dumps(self.manifest))
+        workflow = (submit_package.REPO_ROOT / ".github/workflows/validate-submission.yml").read_text()
+        step = workflow.split("      - name: Validate resolved .nipkg artifacts\n", 1)[1].split(
+            "\n      - name:", 1
+        )[0]
+        script = textwrap.dedent(
+            step.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+        )
+        self.github.release = None
+        for published, expected in (("0.9.0", 0), ("1.0.0", 1), ("1.0.1", 1)):
+            with self.subTest(published=published):
+                self.github.list_pages = [[{
+                    "tag_name": f"test-app-v{published}", "draft": False, "assets": [],
+                }]]
+                stderr = io.StringIO()
+                with (
+                    patch.dict(os.environ, {"CHANGED_DIRS": str(self.root)}),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    contextlib.redirect_stderr(stderr),
+                ):
+                    if expected:
+                        with self.assertRaises(SystemExit) as exc:
+                            exec(compile(script, "submission-validation-step", "exec"), {})
+                        self.assertEqual(exc.exception.code, expected)
+                        self.assertIn(f"published version {published}", stderr.getvalue())
+                    else:
+                        exec(compile(script, "submission-validation-step", "exec"), {})
+
+    def test_new_submission_release_lookup_failure_is_not_ignored(self):
+        self.github.list_error = True
+        with self.assertRaisesRegex(RuntimeError, "403"):
+            release_utils.list_releases(REPOSITORY)
+
     def test_index_requires_published_matching_asset(self):
         release_utils.verify_published(REPOSITORY, TAG, NAME, self.sha)
         for release in (None, {"tag_name": TAG, "draft": True, "assets": []}):
@@ -440,12 +495,47 @@ class ReleaseTests(unittest.TestCase):
 
     def test_submit_rejects_conflict_before_writing_or_git_changes(self):
         self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
+        self.github.list_pages = [[]]
         destination = self.root / "submissions"
         with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
             with self.assertRaisesRegex(ValueError, "new package version"):
                 submit_package.create_submission_branch(self.manifest, self.artifact, None, False)
         self.assertFalse(destination.exists())
         self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+    def test_submit_requires_newer_published_version_before_writing(self):
+        destination = self.root / "submissions"
+        for published in ("1.0.0", "1.0.1"):
+            with self.subTest(published=published):
+                self.github.list_pages = [[{
+                    "tag_name": f"test-app-v{published}", "draft": False,
+                }]]
+                with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
+                    with self.assertRaisesRegex(ValueError, f"published version {published}"):
+                        submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+                self.assertFalse(destination.exists())
+                self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+    def test_submit_accepts_newer_version_and_lookup_failures_do_not_write(self):
+        destination = self.root / "submissions"
+        self.github.release = None
+        self.github.list_error = True
+        with patch.object(submit_package, "SUBMISSIONS_DIR", destination):
+            with self.assertRaisesRegex(RuntimeError, "403"):
+                submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+        self.assertFalse(destination.exists())
+        self.assertFalse(any(call[0] == "git" for call in self.github.calls))
+
+        self.github.list_error = False
+        self.github.list_pages = [[{"tag_name": "test-app-v0.9.0", "draft": False}]]
+        with (
+            patch.object(submit_package, "SUBMISSIONS_DIR", destination),
+            patch.object(submit_package, "REPO_ROOT", self.root),
+            patch.object(submit_package, "git", return_value=subprocess.CompletedProcess([], 0)) as git,
+        ):
+            submit_package.create_submission_branch(self.manifest, self.artifact, None, True)
+        self.assertTrue((destination / "test-app" / "manifest.json").is_file())
+        self.assertTrue(git.called)
 
     def run_index(self, validate_only=False):
         submissions = self.root / "submissions"
