@@ -41,8 +41,12 @@ Report one of these instead:
 
 Package identity (`packageName`, `packageDisplayName`, `packageVersion`) is sent only when
 `officialFeed` is `true`, because the official NI feed
-(`https://ni-kismet.github.io/systemlink-plugin-manager/`) is public. Category filter values
-are reported only when they come from the official feed; any other category is reported as `Custom`.
+(`https://ni-kismet.github.io/systemlink-plugin-manager/`) is public. A package's `officialFeed`
+is `true` only when the SystemLink feed it came from replicates **solely** from that URL, according to
+the feed's `packageSources` in the Feed Service. Do not trust the URL in the saved Plugin Manager feed
+configuration, because it is user-editable, and treat feeds with mixed sources as private. If the
+check fails, report the package as private. Category filter values are reported only when they come
+from an official-feed package; any other category is reported as `Custom`.
 If you are unsure whether a value is user-specified, do not send it.
 
 ## Common properties
