@@ -1,7 +1,16 @@
 import { Injectable } from '@angular/core';
 import { AppPackage } from '../models/plugin-manager.models';
+import {
+  PackageActionSource,
+  PackageProperties,
+  PackageWorkflow,
+  TelemetryEventMap,
+  TelemetryEventName,
+  TelemetryOutcome,
+  TelemetryPage,
+  TelemetryValue,
+} from './telemetry-events';
 
-type TelemetryValue = string | number | boolean | null;
 type TelemetryProperties = Record<string, TelemetryValue>;
 type PendingEvent = { eventName: string; properties: TelemetryProperties };
 
@@ -15,16 +24,17 @@ type GainsightWindow = Window & {
   __slPluginManagerTelemetry?: TelemetryDebugState;
 };
 
-type TelemetryPackage = {
+export type TelemetryPackage = {
   packageName: string;
   displayName?: string | null;
   version?: string | null;
   type?: string | null;
   sourceFeedId?: string | null;
+  /** Only official NI feed packages report their name, display name, and version. */
+  officialFeed: boolean;
 };
 
-type TelemetryPhase = 'started' | 'succeeded' | 'failed';
-type TelemetryAction = 'install' | 'uninstall' | 'upgrade';
+const KNOWN_PACKAGE_TYPES = new Set(['webapp', 'notebook', 'dashboard', 'routine', 'bundle']);
 
 type TelemetryStatus = 'initializing' | 'ready' | 'disabled' | 'unavailable';
 
@@ -68,10 +78,10 @@ export class TelemetryService {
     this.initPromise = this.initialize();
   }
 
-  track(eventName: string, properties: Record<string, unknown> = {}): boolean {
+  /** Emits a cataloged event. Add new events to `TelemetryEventMap` and webapp/docs/telemetry.md. */
+  track<E extends TelemetryEventName>(eventName: E, properties: TelemetryEventMap[E]): boolean {
     const normalizedProperties = this.toTelemetryProperties({
-      app: 'systemlink-plugin-manager',
-      route: this.currentRoute(),
+      route: this.routeTemplate(this.currentRoute()),
       hostedInIframe: this.isHostedInIframe(),
       ...properties,
     });
@@ -97,30 +107,31 @@ export class TelemetryService {
   }
 
   trackRouteView(url: string): boolean {
-    const route = this.normalizeRoute(url);
-    return this.track('plugin_manager_screen_view', {
-      screen: this.screenNameFromRoute(route),
-      route,
+    return this.track('PluginManager_Page_Viewed', {
+      page: this.pageFromRoute(this.normalizeRoute(url)),
     });
   }
 
-  trackPackageDetailView(pkg: TelemetryPackage, properties: Record<string, unknown> = {}): boolean {
-    return this.track('plugin_manager_view_details', {
+  trackPackageDetailView(pkg: TelemetryPackage, properties: { installedWorkspaceCount: number }): boolean {
+    return this.track('PluginManager_PackageDetails_Viewed', {
       ...this.packageProperties(pkg),
+      source: 'DetailPage',
       ...properties,
     });
   }
 
+  /** Logs `<workflow>_Started`, or `<workflow>_Completed` with the given outcome. */
   trackPackageAction(
-    action: TelemetryAction,
-    phase: TelemetryPhase,
+    workflow: PackageWorkflow,
+    status: 'Started' | TelemetryOutcome,
     pkg: TelemetryPackage,
-    properties: Record<string, unknown> = {},
+    properties: { source: PackageActionSource; workspaceCount: number },
   ): boolean {
-    return this.track(`plugin_manager_${action}_${phase}`, {
-      ...this.packageProperties(pkg),
-      ...properties,
-    });
+    const eventProperties = { ...this.packageProperties(pkg), ...properties };
+    if (status === 'Started') {
+      return this.track(`PluginManager_${workflow}_Started` as const, eventProperties);
+    }
+    return this.track(`PluginManager_${workflow}_Completed` as const, { ...eventProperties, outcome: status });
   }
 
   packageFromAppPackage(pkg: AppPackage): TelemetryPackage {
@@ -130,6 +141,7 @@ export class TelemetryService {
       version: pkg.version,
       type: pkg.type,
       sourceFeedId: pkg.sourceFeedId ?? null,
+      officialFeed: pkg.fromOfficialFeed === true,
     };
   }
 
@@ -221,35 +233,56 @@ export class TelemetryService {
     return url.startsWith('#') ? url.slice(1) || '/' : url;
   }
 
-  private screenNameFromRoute(route: string): string {
+  private pageFromRoute(route: string): TelemetryPage {
     if (route.startsWith('/catalog/')) {
-      return 'detail';
+      return 'Detail';
     }
     if (route.startsWith('/installed')) {
-      return 'installed';
+      return 'Installed';
     }
     if (route.startsWith('/settings')) {
-      return 'settings';
+      return 'Settings';
     }
     if (route.startsWith('/onboarding')) {
-      return 'onboarding';
+      return 'Onboarding';
     }
-    return 'catalog';
+    return 'Catalog';
   }
 
-  private packageProperties(pkg: TelemetryPackage): TelemetryProperties {
-    return {
-      packageName: pkg.packageName,
-      packageDisplayName: pkg.displayName ?? pkg.packageName,
-      packageVersion: pkg.version ?? null,
-      packageType: pkg.type ?? null,
+  /** Reduces a URL to its route template so package names and path segments are never reported. */
+  private routeTemplate(url: string): string {
+    const path = this.normalizeRoute(url).split(/[?#;]/)[0] || '/';
+    if (path === '/') {
+      return '/';
+    }
+    if (path.startsWith('/catalog/')) {
+      return '/catalog/:packageName';
+    }
+    const knownRoute = ['/catalog', '/installed', '/settings', '/onboarding']
+      .find(route => path === route || path.startsWith(`${route}/`));
+    return knownRoute ?? 'Other';
+  }
+
+  private packageProperties(pkg: TelemetryPackage): PackageProperties {
+    const packageType = (pkg.type ?? '').toLowerCase();
+    const properties: PackageProperties = {
+      officialFeed: pkg.officialFeed,
+      packageType: KNOWN_PACKAGE_TYPES.has(packageType) ? packageType : 'other',
       sourceFeedId: pkg.sourceFeedId ?? null,
     };
+    if (pkg.officialFeed) {
+      properties.packageName = pkg.packageName;
+      properties.packageDisplayName = pkg.displayName ?? pkg.packageName;
+      properties.packageVersion = pkg.version ?? null;
+    }
+    return properties;
   }
 
   private toTelemetryProperties(properties: Record<string, unknown>): TelemetryProperties {
     return Object.fromEntries(
-      Object.entries(properties).map(([key, value]) => [key, this.toTelemetryValue(value)]),
+      Object.entries(properties)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [key, this.toTelemetryValue(value)]),
     );
   }
 

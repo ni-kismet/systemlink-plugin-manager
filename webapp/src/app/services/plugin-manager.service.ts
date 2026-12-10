@@ -549,15 +549,24 @@ export class PluginManagerService {
     if (this.mockState) {
       if (feeds.length === 0) return [];
       const feedIds = new Set(feeds.map(feed => feed.feedId));
+      const officialFeedIds = new Set(
+        feeds.filter(feed => this.isSameFeedUrl(feed.url, DEFAULT_FEED_URL)).map(feed => feed.feedId),
+      );
       return this.selectLatestPackages(
-        this.cloneMockPackages().filter(pkg => !pkg.sourceFeedId || feedIds.has(pkg.sourceFeedId)),
+        this.cloneMockPackages()
+          .filter(pkg => !pkg.sourceFeedId || feedIds.has(pkg.sourceFeedId))
+          .map(pkg => ({ ...pkg, fromOfficialFeed: !!pkg.sourceFeedId && officialFeedIds.has(pkg.sourceFeedId) })),
       );
     }
 
     if (feeds.length === 0) return [];
 
     const results = await Promise.allSettled(
-      feeds.map(feed => this.listPackages(feed.feedId))
+      feeds.map(async feed => {
+        const fromOfficialFeed = this.isSameFeedUrl(feed.url, DEFAULT_FEED_URL);
+        const packages = await this.listPackages(feed.feedId);
+        return packages.map(pkg => ({ ...pkg, fromOfficialFeed }));
+      })
     );
 
     const all: AppPackage[] = [];

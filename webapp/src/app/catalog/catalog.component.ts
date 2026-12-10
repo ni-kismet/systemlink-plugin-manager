@@ -120,9 +120,9 @@ export class CatalogComponent implements OnInit, OnDestroy, AfterViewInit {
   onTypeChange(value: AppType | ''): void {
     this.selectedType = value;
     this.applyFilters();
-    this.telemetry.track('plugin_manager_catalog_filter_changed', {
-      filterName: 'type',
-      filterValue: value || 'all',
+    this.telemetry.track('PluginManager_CatalogFilter_Changed', {
+      filterName: 'Type',
+      filterValue: value || 'All',
       resultCount: this.filteredPackages.length,
     });
   }
@@ -130,9 +130,9 @@ export class CatalogComponent implements OnInit, OnDestroy, AfterViewInit {
   onCategoryChange(value: string): void {
     this.selectedCategory = value;
     this.applyFilters();
-    this.telemetry.track('plugin_manager_catalog_filter_changed', {
-      filterName: 'category',
-      filterValue: value || 'all',
+    this.telemetry.track('PluginManager_CatalogFilter_Changed', {
+      filterName: 'Category',
+      filterValue: this.categoryTelemetryValue(value),
       resultCount: this.filteredPackages.length,
     });
   }
@@ -152,12 +152,19 @@ export class CatalogComponent implements OnInit, OnDestroy, AfterViewInit {
       }
 
       this.lastTrackedSearchTerm = normalized;
-      this.telemetry.track('plugin_manager_catalog_search_changed', {
-        searchTerm: normalized,
+      this.telemetry.track('PluginManager_CatalogSearch_Changed', {
         searchLength: normalized.length,
         resultCount: this.filteredPackages.length,
       });
     }, 400);
+  }
+
+  /** Categories from private feeds are author-specified text, so only official-feed categories are reported. */
+  private categoryTelemetryValue(category: string): string {
+    if (!category) {
+      return 'All';
+    }
+    return this.packages.some(pkg => pkg.fromOfficialFeed && pkg.category === category) ? category : 'Custom';
   }
 
   isInstalled(pkg: AppPackage): boolean {
@@ -196,14 +203,14 @@ export class CatalogComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!feedId) { this.installingPackage = null; return; }
     const feedConfig = this.feedConfigs.find(f => f.feedId === feedId) ?? null;
     const telemetryPackage = this.telemetry.packageFromAppPackage(pkg);
-    this.telemetry.trackPackageAction('install', 'started', telemetryPackage, {
-      source: 'catalog_card',
+    this.telemetry.trackPackageAction('PackageInstall', 'Started', telemetryPackage, {
+      source: 'CatalogCard',
       workspaceCount: 1,
     });
     try {
       await this.appStoreService.installApp(feedId, pkg, feedConfig);
-      this.telemetry.trackPackageAction('install', 'succeeded', telemetryPackage, {
-        source: 'catalog_card',
+      this.telemetry.trackPackageAction('PackageInstall', 'Succeeded', telemetryPackage, {
+        source: 'CatalogCard',
         workspaceCount: 1,
       });
       // Reload installed status after install
@@ -216,10 +223,9 @@ export class CatalogComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       }
     } catch (e: any) {
-      this.telemetry.trackPackageAction('install', 'failed', telemetryPackage, {
-        source: 'catalog_card',
+      this.telemetry.trackPackageAction('PackageInstall', 'Failed', telemetryPackage, {
+        source: 'CatalogCard',
         workspaceCount: 1,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Install failed: ${e.message}`;
     } finally {

@@ -191,8 +191,8 @@ export class InstalledComponent implements OnInit {
     const telemetryPackage = this.telemetry.packageFromAppPackage(entry.catalogPkg);
     this.actionLoading = entry.packageName;
     this.error = '';
-    this.telemetry.trackPackageAction('upgrade', 'started', telemetryPackage, {
-      source: 'installed_page',
+    this.telemetry.trackPackageAction('PackageUpgrade', 'Started', telemetryPackage, {
+      source: 'InstalledPage',
       workspaceCount: installations.length,
     });
     try {
@@ -201,16 +201,15 @@ export class InstalledComponent implements OnInit {
         entry.catalogPkg,
         installations,
       );
-      this.telemetry.trackPackageAction('upgrade', 'succeeded', telemetryPackage, {
-        source: 'installed_page',
+      this.telemetry.trackPackageAction('PackageUpgrade', 'Succeeded', telemetryPackage, {
+        source: 'InstalledPage',
         workspaceCount: installations.length,
       });
       await this.loadInstalledApps(false);
     } catch (e: any) {
-      this.telemetry.trackPackageAction('upgrade', 'failed', telemetryPackage, {
-        source: 'installed_page',
+      this.telemetry.trackPackageAction('PackageUpgrade', 'Failed', telemetryPackage, {
+        source: 'InstalledPage',
         workspaceCount: installations.length,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Upgrade of ${entry.packageName} failed: ${e.message}`;
     } finally {
@@ -224,8 +223,8 @@ export class InstalledComponent implements OnInit {
     this.error = '';
 
     const upgradableEntries = this.entries.filter(entry => entry.upgradeAvailable && entry.catalogPkg);
-    this.telemetry.track('plugin_manager_upgrade_all_started', {
-      source: 'installed_page',
+    this.telemetry.track('PluginManager_BulkUpgrade_Started', {
+      source: 'InstalledPage',
       packageCount: upgradableEntries.length,
     });
 
@@ -240,16 +239,17 @@ export class InstalledComponent implements OnInit {
         );
       }
 
-      this.telemetry.track('plugin_manager_upgrade_all_succeeded', {
-        source: 'installed_page',
+      this.telemetry.track('PluginManager_BulkUpgrade_Completed', {
+        outcome: 'Succeeded',
+        source: 'InstalledPage',
         packageCount: upgradableEntries.length,
       });
       await this.loadInstalledApps(false);
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_upgrade_all_failed', {
-        source: 'installed_page',
+      this.telemetry.track('PluginManager_BulkUpgrade_Completed', {
+        outcome: 'Failed',
+        source: 'InstalledPage',
         packageCount: upgradableEntries.length,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Upgrade all failed: ${e.message ?? e}`;
     } finally {
@@ -268,25 +268,26 @@ export class InstalledComponent implements OnInit {
         version: entry.installations[0]?.version ?? null,
         type: entry.installations[0]?.type ?? null,
         sourceFeedId: entry.installations[0]?.feedId ?? null,
+        // Not in any configured feed's catalog, so it cannot be verified as an official NI package.
+        officialFeed: false,
       };
     this.actionLoading = entry.packageName;
     this.error = '';
-    this.telemetry.trackPackageAction('uninstall', 'started', telemetryPackage, {
-      source: 'installed_page',
+    this.telemetry.trackPackageAction('PackageUninstall', 'Started', telemetryPackage, {
+      source: 'InstalledPage',
       workspaceCount: installations.length,
     });
     try {
       await this.appStoreService.uninstallAppAcrossWorkspaces(installations);
-      this.telemetry.trackPackageAction('uninstall', 'succeeded', telemetryPackage, {
-        source: 'installed_page',
+      this.telemetry.trackPackageAction('PackageUninstall', 'Succeeded', telemetryPackage, {
+        source: 'InstalledPage',
         workspaceCount: installations.length,
       });
       await this.loadInstalledApps(false);
     } catch (e: any) {
-      this.telemetry.trackPackageAction('uninstall', 'failed', telemetryPackage, {
-        source: 'installed_page',
+      this.telemetry.trackPackageAction('PackageUninstall', 'Failed', telemetryPackage, {
+        source: 'InstalledPage',
         workspaceCount: installations.length,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Uninstall of ${entry.packageName} failed: ${e.message}`;
     } finally {

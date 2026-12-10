@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { PLUGIN_MANAGER_VERSION, FeedConfig, DEFAULT_FEED_URL, NI_FEED_CONFIG_NAME } from '../models/plugin-manager.models';
 import { PluginManagerService } from '../services/plugin-manager.service';
 import { TelemetryService } from '../services/telemetry.service';
+import { MockPhaseValue } from '../services/telemetry-events';
 
 type MockPhaseOption = {
   value: string;
@@ -168,9 +169,9 @@ export class SettingsComponent implements OnInit {
       return;
     }
 
-    this.telemetry.track('plugin_manager_mock_phase_changed', {
-      mockPhase: value || 'live-data',
-      source: 'settings',
+    this.telemetry.track('PluginManager_MockPhase_Changed', {
+      mockPhase: this.mockPhaseTelemetryValue(value),
+      source: 'Settings',
     });
 
     if (value) {
@@ -187,10 +188,9 @@ export class SettingsComponent implements OnInit {
     this.refreshingFeedId = feed.feedId;
     this.refreshResult = '';
     this.error = '';
-    this.telemetry.track('plugin_manager_feed_refresh_started', {
+    this.telemetry.track('PluginManager_FeedRefresh_Started', {
       feedId: feed.feedId,
-      feedName: feed.name,
-      feedUrl: feed.url,
+      officialFeed: this.isNiFeed(feed),
     });
     try {
       const resourceIds = await this.appStoreService.checkForUpdates(feed.feedId);
@@ -199,18 +199,17 @@ export class SettingsComponent implements OnInit {
       this.refreshResult = resourceIds.length > 0
         ? `Feed "${feed.name}" refreshed successfully.`
         : `Feed "${feed.name}" is already up to date.`;
-      this.telemetry.track('plugin_manager_feed_refresh_succeeded', {
+      this.telemetry.track('PluginManager_FeedRefresh_Completed', {
+        outcome: 'Succeeded',
         feedId: feed.feedId,
-        feedName: feed.name,
-        feedUrl: feed.url,
+        officialFeed: this.isNiFeed(feed),
         updateCount: resourceIds.length,
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_feed_refresh_failed', {
+      this.telemetry.track('PluginManager_FeedRefresh_Completed', {
+        outcome: 'Failed',
         feedId: feed.feedId,
-        feedName: feed.name,
-        feedUrl: feed.url,
-        errorMessage: e?.message ?? String(e),
+        officialFeed: this.isNiFeed(feed),
       });
       this.error = `Feed refresh failed: ${e.message}`;
     } finally {
@@ -228,10 +227,9 @@ export class SettingsComponent implements OnInit {
       const sourceUrl = this.addFeedUrl.trim();
       const shouldReplicate = this.addFeedShouldReplicate;
       let feedId = '';
-      this.telemetry.track('plugin_manager_feed_add_started', {
-        feedName: name,
-        feedUrl: sourceUrl,
+      this.telemetry.track('PluginManager_FeedAdd_Started', {
         replicate: shouldReplicate,
+        officialFeed: this.isNiFeedUrl(sourceUrl),
       });
 
       if (shouldReplicate) {
@@ -255,18 +253,17 @@ export class SettingsComponent implements OnInit {
       this.addFeedUrl = '';
       this.addFeedName = '';
       this.closeAddFeedDialog();
-      this.telemetry.track('plugin_manager_feed_add_succeeded', {
+      this.telemetry.track('PluginManager_FeedAdd_Completed', {
+        outcome: 'Succeeded',
         feedId,
-        feedName: name,
-        feedUrl: sourceUrl,
         replicate: shouldReplicate,
+        officialFeed: this.isNiFeedUrl(sourceUrl),
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_feed_add_failed', {
-        feedName: this.addFeedName.trim(),
-        feedUrl: this.addFeedUrl.trim(),
+      this.telemetry.track('PluginManager_FeedAdd_Completed', {
+        outcome: 'Failed',
         replicate: this.addFeedShouldReplicate,
-        errorMessage: e?.message ?? String(e),
+        officialFeed: this.isNiFeedUrl(this.addFeedUrl),
       });
       this.error = `Failed to add feed: ${e.message}`;
     } finally {
@@ -280,7 +277,7 @@ export class SettingsComponent implements OnInit {
     this.addFeedShouldReplicate = true;
     this.addFeedReplicationDefault = true;
     this.error = '';
-    this.telemetry.track('plugin_manager_feed_add_dialog_opened');
+    this.telemetry.track('PluginManager_FeedAddDialog_Opened', {});
     (this.addFeedDialogEl?.nativeElement as any)?.show();
   }
 
@@ -309,10 +306,9 @@ export class SettingsComponent implements OnInit {
   openRemoveFeedDialog(feed: FeedConfig): void {
     this.feedPendingRemoval = feed;
     this.deleteReplicatedFeedOnRemove = true;
-    this.telemetry.track('plugin_manager_feed_remove_dialog_opened', {
+    this.telemetry.track('PluginManager_FeedRemoveDialog_Opened', {
       feedId: feed.feedId,
-      feedName: feed.name,
-      feedUrl: feed.url,
+      officialFeed: this.isNiFeed(feed),
     });
     (this.removeFeedDialogEl?.nativeElement as any)?.show();
   }
@@ -330,10 +326,9 @@ export class SettingsComponent implements OnInit {
     this.error = '';
     this.removingFeed = true;
     const feedToRemove = this.feedPendingRemoval;
-    this.telemetry.track('plugin_manager_feed_remove_started', {
+    this.telemetry.track('PluginManager_FeedRemove_Started', {
       feedId: feedToRemove.feedId,
-      feedName: feedToRemove.name,
-      feedUrl: feedToRemove.url,
+      officialFeed: this.isNiFeed(feedToRemove),
       deleteReplicatedFeed: this.deleteReplicatedFeedOnRemove,
     });
 
@@ -350,19 +345,18 @@ export class SettingsComponent implements OnInit {
       this.feeds = updated;
       await this.refreshNiFeedAvailability();
       this.closeRemoveFeedDialog(true);
-      this.telemetry.track('plugin_manager_feed_remove_succeeded', {
+      this.telemetry.track('PluginManager_FeedRemove_Completed', {
+        outcome: 'Succeeded',
         feedId: feedToRemove.feedId,
-        feedName: feedToRemove.name,
-        feedUrl: feedToRemove.url,
+        officialFeed: this.isNiFeed(feedToRemove),
         deleteReplicatedFeed: this.deleteReplicatedFeedOnRemove,
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_feed_remove_failed', {
+      this.telemetry.track('PluginManager_FeedRemove_Completed', {
+        outcome: 'Failed',
         feedId: feedToRemove.feedId,
-        feedName: feedToRemove.name,
-        feedUrl: feedToRemove.url,
+        officialFeed: this.isNiFeed(feedToRemove),
         deleteReplicatedFeed: this.deleteReplicatedFeedOnRemove,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Failed to remove feed: ${e.message}`;
     } finally {
@@ -380,7 +374,7 @@ export class SettingsComponent implements OnInit {
     this.addingNiFeed = true;
     this.error = '';
     this.refreshResult = '';
-    this.telemetry.track('plugin_manager_ni_feed_add_started');
+    this.telemetry.track('PluginManager_NiFeedAdd_Started', {});
     try {
       const { created, feedConfig } = await this.appStoreService.ensureOfficialFeedRegistered();
       this.feeds = await this.appStoreService.upsertFeedConfig(feedConfig);
@@ -388,15 +382,14 @@ export class SettingsComponent implements OnInit {
       this.refreshResult = created
         ? `Added "${feedConfig.name}".`
         : `Registered "${feedConfig.name}" using the existing replicated feed.`;
-      this.telemetry.track('plugin_manager_ni_feed_add_succeeded', {
+      this.telemetry.track('PluginManager_NiFeedAdd_Completed', {
+        outcome: 'Succeeded',
         feedId: feedConfig.feedId,
-        feedName: feedConfig.name,
-        feedUrl: feedConfig.url,
         created,
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_ni_feed_add_failed', {
-        errorMessage: e?.message ?? String(e),
+      this.telemetry.track('PluginManager_NiFeedAdd_Completed', {
+        outcome: 'Failed',
       });
       this.error = `Failed to add NI feed: ${e.message}`;
     } finally {
@@ -405,7 +398,26 @@ export class SettingsComponent implements OnInit {
   }
 
   isNiFeed(feed: FeedConfig): boolean {
-    return this.normalizeFeedUrl(feed.url) === this.normalizeFeedUrl(DEFAULT_FEED_URL);
+    return this.isNiFeedUrl(feed.url);
+  }
+
+  private isNiFeedUrl(url: string): boolean {
+    return this.normalizeFeedUrl(url) === this.normalizeFeedUrl(DEFAULT_FEED_URL);
+  }
+
+  private mockPhaseTelemetryValue(value: string): MockPhaseValue {
+    switch (value) {
+      case 'not-onboarded':
+        return 'NotOnboarded';
+      case 'catalog':
+        return 'Catalog';
+      case 'installed':
+        return 'Installed';
+      case 'upgrade':
+        return 'Upgrade';
+      default:
+        return 'LiveData';
+    }
   }
 
   private getConfiguredNiFeed(): FeedConfig | undefined {
