@@ -1,7 +1,7 @@
 {
-  "nipkgFile": "dynamic-form-field-configurator_0.31.0_all.nipkg",
-  "releaseTag": "dynamic-form-field-configurator_v0.31.0",
+  "nipkgFile": "dynamic-form-field-configurator_0.31.1_all.nipkg",
+  "releaseTag": "dynamic-form-field-configurator_v0.31.1",
   "schemaVersion": 2,
-  "sha256": "fe9e63a817688a63af5e3e049d3548f173df593bff5d15ae24f54ac9b20e6b67",
+  "sha256": "a8ce89a7285f97b54f3eb01dc426622dc3db4944f65730c9921923095411348f",
   "sourceRepo": "ni-kismet/systemlink-plugins-ni-labs"
 }
