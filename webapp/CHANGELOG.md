@@ -1,8 +1,17 @@
 # Change Log - systemlink-plugin-manager
 
-<!-- This log was last generated on Tue, 27 Oct 2026 20:08:04 GMT and should not be manually modified. -->
+<!-- This log was last generated on Thu, 10 Dec 2026 19:52:44 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## 1.3.2
+
+Thu, 10 Dec 2026 19:52:44 GMT
+
+### Patches
+
+- `systemlink-plugin-manager`
+  - Align telemetry patterns with Skyline (1588923+rajsite@users.noreply.github.com)
 
 ## 1.3.1
 
