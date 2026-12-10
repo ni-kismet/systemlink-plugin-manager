@@ -549,15 +549,25 @@ export class PluginManagerService {
     if (this.mockState) {
       if (feeds.length === 0) return [];
       const feedIds = new Set(feeds.map(feed => feed.feedId));
+      const officialFeedIds = new Set(
+        feeds.filter(feed => this.isSameFeedUrl(feed.url, DEFAULT_FEED_URL)).map(feed => feed.feedId),
+      );
       return this.selectLatestPackages(
-        this.cloneMockPackages().filter(pkg => !pkg.sourceFeedId || feedIds.has(pkg.sourceFeedId)),
+        this.cloneMockPackages()
+          .filter(pkg => !pkg.sourceFeedId || feedIds.has(pkg.sourceFeedId))
+          .map(pkg => ({ ...pkg, fromOfficialFeed: !!pkg.sourceFeedId && officialFeedIds.has(pkg.sourceFeedId) })),
       );
     }
 
     if (feeds.length === 0) return [];
 
+    const officialFeedIds = await this.listOfficialFeedIds();
     const results = await Promise.allSettled(
-      feeds.map(feed => this.listPackages(feed.feedId))
+      feeds.map(async feed => {
+        const fromOfficialFeed = officialFeedIds.has(feed.feedId);
+        const packages = await this.listPackages(feed.feedId);
+        return packages.map(pkg => ({ ...pkg, fromOfficialFeed }));
+      })
     );
 
     const all: AppPackage[] = [];
@@ -569,6 +579,31 @@ export class PluginManagerService {
     }
 
     return this.selectLatestPackages(all);
+  }
+
+  /**
+   * IDs of SystemLink feeds that replicate only from the public NI feed. Saved feed config URLs
+   * are user-editable and a feed can mix sources, so they are not proof that packages are public.
+   * Returns an empty set on failure so package identity is withheld from telemetry.
+   */
+  private async listOfficialFeedIds(): Promise<Set<string>> {
+    try {
+      const feeds: { id?: string | null; packageSources?: string[] | null }[] =
+        await this.listFeeds();
+      return new Set(
+        feeds
+          .filter(feed => {
+            const sources = feed.packageSources ?? [];
+            return (
+              sources.length > 0 && sources.every(src => this.isSameFeedUrl(src, DEFAULT_FEED_URL))
+            );
+          })
+          .map(feed => feed.id)
+          .filter((id): id is string => !!id),
+      );
+    } catch {
+      return new Set();
+    }
   }
 
   /** Download a package file (returns a Blob). */

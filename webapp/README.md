@@ -56,6 +56,12 @@ ng e2e
 
 Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
 
+## Telemetry
+
+Usage events are sent to Gainsight PX. Before adding or changing an event, read
+[docs/telemetry.md](docs/telemetry.md) for the naming conventions, the event catalog, and the
+rule against reporting user-specified text.
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

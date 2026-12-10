@@ -42,6 +42,8 @@ export interface AppPackage {
   feedPackageId?: string;
   /** Feed Service feed ID this package was loaded from. */
   sourceFeedId?: string;
+  /** True when the package was loaded from the official NI feed (DEFAULT_FEED_URL). */
+  fromOfficialFeed?: boolean;
 }
 
 /**

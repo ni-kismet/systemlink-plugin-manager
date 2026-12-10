@@ -29,8 +29,8 @@ export class OnboardingComponent implements OnInit {
   ) {}
 
   async ngOnInit(): Promise<void> {
-    this.telemetry.track('plugin_manager_onboarding_started', {
-      feedUrl: this.feedUrl,
+    this.telemetry.track('PluginManager_Onboarding_Started', {
+      officialFeed: this.isOfficialFeedUrl(this.feedUrl),
     });
     await this.checkForExistingFeed(this.feedUrl);
   }
@@ -47,8 +47,8 @@ export class OnboardingComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.showFeedConflict = false;
-    this.telemetry.track('plugin_manager_onboarding_feed_replicate_started', {
-      feedUrl: this.feedUrl.trim(),
+    this.telemetry.track('PluginManager_OnboardingFeedReplication_Started', {
+      officialFeed: this.isOfficialFeedUrl(this.feedUrl),
     });
     try {
       const sourceUrl = this.feedUrl.trim();
@@ -57,10 +57,10 @@ export class OnboardingComponent implements OnInit {
         this.existingFeedId = existingFeed.id;
         this.existingFeedName = existingFeed.name;
         this.showFeedConflict = true;
-        this.telemetry.track('plugin_manager_onboarding_feed_conflict_detected', {
-          feedUrl: sourceUrl,
+        this.telemetry.track('PluginManager_OnboardingFeedReplication_Completed', {
+          outcome: 'Conflict',
+          officialFeed: this.isOfficialFeedUrl(sourceUrl),
           existingFeedId: existingFeed.id,
-          existingFeedName: existingFeed.name,
         });
         return;
       }
@@ -68,34 +68,35 @@ export class OnboardingComponent implements OnInit {
       const result = await this.appStoreService.replicateFeed(sourceUrl, this.getPreferredFeedName(sourceUrl));
       this.feedId = result.id ?? result.feedId ?? '';
       await this.saveMainFeedAndAdvance();
-      this.telemetry.track('plugin_manager_onboarding_feed_replicate_succeeded', {
+      this.telemetry.track('PluginManager_OnboardingFeedReplication_Completed', {
+        outcome: 'Succeeded',
+        officialFeed: this.isOfficialFeedUrl(sourceUrl),
         feedId: this.feedId,
-        feedUrl: sourceUrl,
       });
     } catch (e: any) {
       const msg = typeof e.message === 'string' ? e.message : '';
+      const officialFeed = this.isOfficialFeedUrl(this.feedUrl);
       // Detect "feed already exists" style errors and offer to use the existing feed.
-      if (msg.toLowerCase().includes('already') || msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('conflict')) {
-        const existing = await this.appStoreService.findFeedBySourceUrl(this.feedUrl.trim()).catch(() => null);
-        if (existing) {
-          this.existingFeedId = existing.id;
-          this.existingFeedName = existing.name;
-          this.showFeedConflict = true;
-          this.telemetry.track('plugin_manager_onboarding_feed_conflict_detected', {
-            feedUrl: this.feedUrl.trim(),
-            existingFeedId: existing.id,
-            existingFeedName: existing.name,
-          });
-        } else {
-          this.error = `Feed replication failed: ${msg}`;
-        }
+      const isConflictError = msg.toLowerCase().includes('already') || msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('conflict');
+      const existing = isConflictError
+        ? await this.appStoreService.findFeedBySourceUrl(this.feedUrl.trim()).catch(() => null)
+        : null;
+      if (existing) {
+        this.existingFeedId = existing.id;
+        this.existingFeedName = existing.name;
+        this.showFeedConflict = true;
+        this.telemetry.track('PluginManager_OnboardingFeedReplication_Completed', {
+          outcome: 'Conflict',
+          officialFeed,
+          existingFeedId: existing.id,
+        });
       } else {
         this.error = `Feed replication failed: ${msg}`;
+        this.telemetry.track('PluginManager_OnboardingFeedReplication_Completed', {
+          outcome: 'Failed',
+          officialFeed,
+        });
       }
-      this.telemetry.track('plugin_manager_onboarding_feed_replicate_failed', {
-        feedUrl: this.feedUrl.trim(),
-        errorMessage: msg,
-      });
     } finally {
       this.loading = false;
     }
@@ -106,25 +107,23 @@ export class OnboardingComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.showFeedConflict = false;
-    this.telemetry.track('plugin_manager_onboarding_use_existing_feed_started', {
+    this.telemetry.track('PluginManager_OnboardingFeedReuse_Started', {
       existingFeedId: this.existingFeedId,
-      existingFeedName: this.existingFeedName,
-      feedUrl: this.feedUrl.trim(),
+      officialFeed: this.isOfficialFeedUrl(this.feedUrl),
     });
     try {
       this.feedId = this.existingFeedId;
       await this.saveMainFeedAndAdvance();
-      this.telemetry.track('plugin_manager_onboarding_use_existing_feed_succeeded', {
+      this.telemetry.track('PluginManager_OnboardingFeedReuse_Completed', {
+        outcome: 'Succeeded',
         existingFeedId: this.feedId,
-        existingFeedName: this.existingFeedName,
-        feedUrl: this.feedUrl.trim(),
+        officialFeed: this.isOfficialFeedUrl(this.feedUrl),
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_onboarding_use_existing_feed_failed', {
+      this.telemetry.track('PluginManager_OnboardingFeedReuse_Completed', {
+        outcome: 'Failed',
         existingFeedId: this.existingFeedId,
-        existingFeedName: this.existingFeedName,
-        feedUrl: this.feedUrl.trim(),
-        errorMessage: e?.message ?? String(e),
+        officialFeed: this.isOfficialFeedUrl(this.feedUrl),
       });
       this.error = `Failed to save feed configuration: ${e.message}`;
     } finally {
@@ -137,10 +136,9 @@ export class OnboardingComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.showFeedConflict = false;
-    this.telemetry.track('plugin_manager_onboarding_replace_feed_started', {
+    this.telemetry.track('PluginManager_OnboardingFeedReplacement_Started', {
       existingFeedId: this.existingFeedId,
-      existingFeedName: this.existingFeedName,
-      feedUrl: this.feedUrl.trim(),
+      officialFeed: this.isOfficialFeedUrl(this.feedUrl),
     });
     try {
       await this.appStoreService.deleteReplicatedFeedIfExists(this.existingFeedId);
@@ -148,16 +146,16 @@ export class OnboardingComponent implements OnInit {
       const result = await this.appStoreService.replicateFeed(sourceUrl, this.getPreferredFeedName(sourceUrl));
       this.feedId = result.id ?? result.feedId ?? '';
       await this.saveMainFeedAndAdvance();
-      this.telemetry.track('plugin_manager_onboarding_replace_feed_succeeded', {
+      this.telemetry.track('PluginManager_OnboardingFeedReplacement_Completed', {
+        outcome: 'Succeeded',
         feedId: this.feedId,
-        feedUrl: sourceUrl,
+        officialFeed: this.isOfficialFeedUrl(sourceUrl),
       });
     } catch (e: any) {
-      this.telemetry.track('plugin_manager_onboarding_replace_feed_failed', {
+      this.telemetry.track('PluginManager_OnboardingFeedReplacement_Completed', {
+        outcome: 'Failed',
         existingFeedId: this.existingFeedId,
-        existingFeedName: this.existingFeedName,
-        feedUrl: this.feedUrl.trim(),
-        errorMessage: e?.message ?? String(e),
+        officialFeed: this.isOfficialFeedUrl(this.feedUrl),
       });
       this.error = `Failed to replace feed: ${e.message}`;
     } finally {
@@ -179,9 +177,10 @@ export class OnboardingComponent implements OnInit {
   }
 
   goToCatalog(): void {
-    this.telemetry.track('plugin_manager_onboarding_completed', {
+    this.telemetry.track('PluginManager_Onboarding_Completed', {
+      outcome: 'Succeeded',
       feedId: this.feedId,
-      feedUrl: this.feedUrl.trim(),
+      officialFeed: this.isOfficialFeedUrl(this.feedUrl),
     });
     this.router.navigate(['/catalog']);
   }

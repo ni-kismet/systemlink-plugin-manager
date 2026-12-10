@@ -100,7 +100,6 @@ export class AppDetailComponent implements OnInit {
 
       this.refreshWorkspaceState(packageName, readableWorkspaces);
       this.telemetry.trackPackageDetailView(this.telemetry.packageFromAppPackage(this.pkg), {
-        source: 'detail_page',
         installedWorkspaceCount: this.workspaceInstallations.length,
       });
     } catch (e: any) {
@@ -307,14 +306,14 @@ export class AppDetailComponent implements OnInit {
     this.actionLoading = true;
     this.error = '';
     if (toInstallIds.length > 0) {
-      this.telemetry.trackPackageAction('install', 'started', telemetryPackage, {
-        source: this.isEditMode ? 'detail_workspace_editor' : 'detail_install_dialog',
+      this.telemetry.trackPackageAction('PackageInstall', 'Started', telemetryPackage, {
+        source: this.isEditMode ? 'DetailWorkspaceEditor' : 'DetailInstallDialog',
         workspaceCount: toInstallIds.length,
       });
     }
     if (toUninstall.length > 0) {
-      this.telemetry.trackPackageAction('uninstall', 'started', telemetryPackage, {
-        source: 'detail_workspace_editor',
+      this.telemetry.trackPackageAction('PackageUninstall', 'Started', telemetryPackage, {
+        source: 'DetailWorkspaceEditor',
         workspaceCount: toUninstall.length,
       });
     }
@@ -341,14 +340,14 @@ export class AppDetailComponent implements OnInit {
         await this.appStoreService.uninstallAppAcrossWorkspaces(toUninstall);
       }
       if (toInstallIds.length > 0) {
-        this.telemetry.trackPackageAction('install', 'succeeded', telemetryPackage, {
-          source: this.isEditMode ? 'detail_workspace_editor' : 'detail_install_dialog',
+        this.telemetry.trackPackageAction('PackageInstall', 'Succeeded', telemetryPackage, {
+          source: this.isEditMode ? 'DetailWorkspaceEditor' : 'DetailInstallDialog',
           workspaceCount: toInstallIds.length,
         });
       }
       if (toUninstall.length > 0) {
-        this.telemetry.trackPackageAction('uninstall', 'succeeded', telemetryPackage, {
-          source: 'detail_workspace_editor',
+        this.telemetry.trackPackageAction('PackageUninstall', 'Succeeded', telemetryPackage, {
+          source: 'DetailWorkspaceEditor',
           workspaceCount: toUninstall.length,
         });
       }
@@ -357,17 +356,15 @@ export class AppDetailComponent implements OnInit {
       (this.installDialogEl?.nativeElement as any)?.close();
     } catch (e: any) {
       if (toInstallIds.length > 0) {
-        this.telemetry.trackPackageAction('install', 'failed', telemetryPackage, {
-          source: this.isEditMode ? 'detail_workspace_editor' : 'detail_install_dialog',
+        this.telemetry.trackPackageAction('PackageInstall', 'Failed', telemetryPackage, {
+          source: this.isEditMode ? 'DetailWorkspaceEditor' : 'DetailInstallDialog',
           workspaceCount: toInstallIds.length,
-          errorMessage: e?.message ?? String(e),
         });
       }
       if (toUninstall.length > 0) {
-        this.telemetry.trackPackageAction('uninstall', 'failed', telemetryPackage, {
-          source: 'detail_workspace_editor',
+        this.telemetry.trackPackageAction('PackageUninstall', 'Failed', telemetryPackage, {
+          source: 'DetailWorkspaceEditor',
           workspaceCount: toUninstall.length,
-          errorMessage: e?.message ?? String(e),
         });
       }
       this.error = `Operation failed: ${e.message}`;
@@ -383,22 +380,21 @@ export class AppDetailComponent implements OnInit {
     const telemetryPackage = this.telemetry.packageFromAppPackage(this.pkg);
     this.actionLoading = true;
     this.error = '';
-    this.telemetry.trackPackageAction('upgrade', 'started', telemetryPackage, {
-      source: 'detail_page',
+    this.telemetry.trackPackageAction('PackageUpgrade', 'Started', telemetryPackage, {
+      source: 'DetailPage',
       workspaceCount: 1,
     });
     try {
       await this.appStoreService.upgradeApp(feedId, this.pkg, this.installed);
-      this.telemetry.trackPackageAction('upgrade', 'succeeded', telemetryPackage, {
-        source: 'detail_page',
+      this.telemetry.trackPackageAction('PackageUpgrade', 'Succeeded', telemetryPackage, {
+        source: 'DetailPage',
         workspaceCount: 1,
       });
       await this.reloadWorkspaceState();
     } catch (e: any) {
-      this.telemetry.trackPackageAction('upgrade', 'failed', telemetryPackage, {
-        source: 'detail_page',
+      this.telemetry.trackPackageAction('PackageUpgrade', 'Failed', telemetryPackage, {
+        source: 'DetailPage',
         workspaceCount: 1,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Upgrade failed: ${e.message}`;
     } finally {
@@ -432,22 +428,21 @@ export class AppDetailComponent implements OnInit {
     this.actionLoading = true;
     this.error = '';
     this.closeUninstallDialog();
-    this.telemetry.trackPackageAction('uninstall', 'started', telemetryPackage, {
-      source: 'detail_uninstall_dialog',
+    this.telemetry.trackPackageAction('PackageUninstall', 'Started', telemetryPackage, {
+      source: 'DetailUninstallDialog',
       workspaceCount: this.workspaceInstallations.length,
     });
     try {
       await this.appStoreService.uninstallAppAcrossWorkspaces(this.workspaceInstallations);
-      this.telemetry.trackPackageAction('uninstall', 'succeeded', telemetryPackage, {
-        source: 'detail_uninstall_dialog',
+      this.telemetry.trackPackageAction('PackageUninstall', 'Succeeded', telemetryPackage, {
+        source: 'DetailUninstallDialog',
         workspaceCount: this.workspaceInstallations.length,
       });
       await this.reloadWorkspaceState();
     } catch (e: any) {
-      this.telemetry.trackPackageAction('uninstall', 'failed', telemetryPackage, {
-        source: 'detail_uninstall_dialog',
+      this.telemetry.trackPackageAction('PackageUninstall', 'Failed', telemetryPackage, {
+        source: 'DetailUninstallDialog',
         workspaceCount: this.workspaceInstallations.length,
-        errorMessage: e?.message ?? String(e),
       });
       this.error = `Uninstall failed: ${e.message}`;
     } finally {
